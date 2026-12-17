@@ -6,13 +6,16 @@ import sys
 import time
 from typing import Any
 
+import psycopg2
 import requests
+from psycopg2 import pool as pg_pool
 from flask import Flask, Response, jsonify, request
 from opentelemetry import metrics, trace
 from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
+from opentelemetry.instrumentation.psycopg2 import Psycopg2Instrumentor
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.propagate import extract
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
@@ -128,6 +131,7 @@ configure_metrics(_resource)
 configure_logs_export(_resource)
 app = Flask(__name__)
 FlaskInstrumentor().instrument_app(app)
+Psycopg2Instrumentor().instrument()  # DB spans (with statements) inside request traces
 RequestsInstrumentor().instrument()  # injects traceparent on outbound calls so traces span services
 tracer = trace.get_tracer(__name__)
 logger = logging.getLogger("otel-groundcover-demo")
@@ -142,6 +146,41 @@ WORKLOAD_QUEUE_DEPTH_OTEL = metrics.get_meter(__name__).create_gauge(
 )
 
 link_deploy_trace()
+
+
+_db_pool: "pg_pool.ThreadedConnectionPool | None" = None
+SKUS = ["sku-apple", "sku-banana", "sku-cherry", "sku-date", "sku-elder"]
+
+
+def db_work() -> int:
+    """Decrement stock for a random SKU in Postgres (DATABASE_URL, PGPASSWORD from env).
+
+    Creates the table on first use. DB_SLOW_RATE (0-1) occasionally runs a slow
+    query so database latency is visible in traces. Returns the remaining stock.
+    """
+    global _db_pool
+    if _db_pool is None:
+        _db_pool = pg_pool.ThreadedConnectionPool(1, 5, os.environ["DATABASE_URL"], connect_timeout=2)
+        conn = _db_pool.getconn()
+        try:
+            with conn, conn.cursor() as cur:
+                cur.execute("CREATE TABLE IF NOT EXISTS inventory (sku text PRIMARY KEY, stock int NOT NULL)")
+        finally:
+            _db_pool.putconn(conn)
+    conn = _db_pool.getconn()
+    try:
+        with conn, conn.cursor() as cur:
+            if random.random() < float(os.getenv("DB_SLOW_RATE", "0")):
+                cur.execute("SELECT pg_sleep(0.4)")
+            cur.execute(
+                "INSERT INTO inventory (sku, stock) VALUES (%s, 100) "
+                "ON CONFLICT (sku) DO UPDATE SET stock = CASE WHEN inventory.stock <= 1 "
+                "THEN 100 ELSE inventory.stock - 1 END RETURNING stock",
+                (random.choice(SKUS),),
+            )
+            return cur.fetchone()[0]
+    finally:
+        _db_pool.putconn(conn)
 
 
 @app.get("/")
@@ -202,6 +241,15 @@ def work() -> Any:
                 span.set_status(trace.Status(trace.StatusCode.ERROR, "downstream error"))
                 logger.error("downstream %s returned %s", downstream, resp.status_code)
                 return jsonify({"error": "downstream error", "status": resp.status_code}), 502
+
+        if os.getenv("DATABASE_URL"):
+            try:
+                span.set_attribute("demo.stock", db_work())
+            except psycopg2.Error as error:
+                span.record_exception(error)
+                span.set_status(trace.Status(trace.StatusCode.ERROR, "database error"))
+                logger.error("database error: %s", error)
+                return jsonify({"error": "database error"}), 500
 
         if random.random() < float(os.getenv("FAIL_RATE", "0")):
             span.set_status(trace.Status(trace.StatusCode.ERROR, "injected failure"))

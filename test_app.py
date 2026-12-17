@@ -55,3 +55,22 @@ def test_work_downstream_error_is_502(monkeypatch):
 def test_work_injected_failure(monkeypatch):
     monkeypatch.setenv("FAIL_RATE", "1")
     assert client.get("/work").status_code == 500
+
+
+def test_work_uses_database_when_configured(monkeypatch):
+    import app as app_module
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
+    monkeypatch.setattr(app_module, "db_work", lambda: 42)
+    assert client.get("/work").status_code == 200
+
+
+def test_work_database_error_is_500(monkeypatch):
+    import app as app_module
+
+    def boom():
+        raise app_module.psycopg2.OperationalError("db down")
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
+    monkeypatch.setattr(app_module, "db_work", boom)
+    assert client.get("/work").status_code == 500

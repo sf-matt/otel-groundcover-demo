@@ -41,10 +41,12 @@ The failure routes intentionally return errors so they are easy to find in trace
 `k8s/deployment.yaml` runs the same image three times to form a small service graph:
 
 ```
-traffic CronJob -> otel-groundcover-demo (frontend) -> orders -> inventory
+traffic Deployment -> otel-groundcover-demo (frontend) -> orders -> inventory -> postgres
 ```
 
 Each hop's `/work` calls the next one via `DOWNSTREAM_URL`; `requests` is instrumented, so the `traceparent` propagates and the whole chain is one distributed trace. `inventory` injects faults (`FAIL_RATE=0.1`, `LATENCY_MS=50`), so errors and slow spans appear at the bottom of the chain and bubble up as 502s. `OTEL_SERVICE_NAME` is overridden per Deployment. All three share the deploy `TRACEPARENT`, which CI keeps in sync.
+
+`inventory` writes to an in-cluster Postgres (`k8s/postgres.yaml`, throwaway `emptyDir` storage, demo-only password in a Secret): each `/work` upserts a stock row, and `DB_SLOW_RATE` (5%) adds a slow `pg_sleep` query. Queries appear as DB spans in the request trace (`psycopg2` instrumentation) and groundcover's eBPF sensor also sees them on the wire. A `traffic` Deployment (`k8s/traffic.yaml`) loops continuously (~2 req/s plus periodic `/fail/*` calls) instead of the old per-minute CronJob.
 
 ## Metrics and scraping
 
