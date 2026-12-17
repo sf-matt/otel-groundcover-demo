@@ -39,8 +39,11 @@ jobs:
           # Links this CI/CD trace to the running app's app.startup span
           # (set only for runs that published an image).
           traceparent: ${{ steps.traceparent.outputs.value }}
-          workload: otel-groundcover-demo
-          otelServiceName: otel-groundcover-demo
+          # Distinct from the app's workload name so CI spans (no cluster) don't
+          # show up as a duplicate 'otel-groundcover-demo' workload under cluster None.
+          # The link to the app is the shared trace_id, not the workload name.
+          workload: otel-groundcover-demo-ci
+          otelServiceName: otel-groundcover-demo-ci
           # The PR comment links to traces in this workspace
           groundcoverBaseUrl: https://app.groundcover.com
           groundcoverTenantUUID: ed43bd1d-858a-4c32-8fb6-6e5bff5a3235
