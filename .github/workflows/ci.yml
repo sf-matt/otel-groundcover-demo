@@ -143,6 +143,7 @@ jobs:
           IMAGE_TAG="${{ steps.image_tag.outputs.value }}"
           sed -i "s#^\( *\)image: ghcr.io/.*/otel-groundcover-demo:.*#\1image: ${IMAGE_TAG}#" k8s/deployment.yaml
           sed -i "/name: TRACEPARENT/{n;s#value: \".*\"#value: \"${{ steps.traceparent.outputs.value }}\"#;}" k8s/deployment.yaml
+          sed -i "/name: APP_VERSION/{n;s#value: \".*\"#value: \"${{ github.sha }}\"#;}" k8s/deployment.yaml
           if git diff --quiet -- k8s/deployment.yaml; then
             echo "k8s/deployment.yaml already points at ${IMAGE_TAG}, nothing to commit"
             exit 0

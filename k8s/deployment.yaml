@@ -50,6 +50,9 @@ spec:
             # is committed here within seconds. See README.
             - name: TRACEPARENT
               value: "00-5f354a25fecf7eec0316245a04902781-19bc9014d458e6ac-01"
+            # Git SHA of the build; kept in sync by CI like the image tag.
+            - name: APP_VERSION
+              value: "dev"
             - name: DOWNSTREAM_URL
               value: http://orders:8080
           readinessProbe:
@@ -114,6 +117,9 @@ spec:
             # is committed here within seconds. See README.
             - name: TRACEPARENT
               value: "00-5f354a25fecf7eec0316245a04902781-19bc9014d458e6ac-01"
+            # Git SHA of the build; kept in sync by CI like the image tag.
+            - name: APP_VERSION
+              value: "dev"
             - name: OTEL_SERVICE_NAME
               value: orders
             - name: DOWNSTREAM_URL
@@ -180,6 +186,9 @@ spec:
             # is committed here within seconds. See README.
             - name: TRACEPARENT
               value: "00-5f354a25fecf7eec0316245a04902781-19bc9014d458e6ac-01"
+            # Git SHA of the build; kept in sync by CI like the image tag.
+            - name: APP_VERSION
+              value: "dev"
             - name: OTEL_SERVICE_NAME
               value: inventory
             - name: FAIL_RATE

@@ -54,13 +54,22 @@ def configure_logging() -> None:
 
 
 def build_resource() -> Resource:
-    return Resource.create(
-        {
-            "service.name": os.getenv("OTEL_SERVICE_NAME", "otel-groundcover-demo"),
-            "service.version": os.getenv("APP_VERSION", "dev"),
-            "deployment.environment.name": os.getenv("DEPLOYMENT_ENVIRONMENT", "local"),
-        }
-    )
+    """Resource attributes stamped on every span, metric and log of this service.
+
+    service.version is the git SHA of the build (set by CI via APP_VERSION), so
+    traces and errors can be grouped by build. deploy.trace_id is the trace ID of
+    the CI/CD run that shipped it (from TRACEPARENT), so any request can be traced
+    back to its build's CI trace.
+    """
+    attributes = {
+        "service.name": os.getenv("OTEL_SERVICE_NAME", "otel-groundcover-demo"),
+        "service.version": os.getenv("APP_VERSION", "dev"),
+        "deployment.environment.name": os.getenv("DEPLOYMENT_ENVIRONMENT", "local"),
+    }
+    parts = os.getenv("TRACEPARENT", "").split("-")
+    if len(parts) == 4:
+        attributes["deploy.trace_id"] = parts[1]
+    return Resource.create(attributes)
 
 
 def configure_telemetry(resource: Resource) -> None:
