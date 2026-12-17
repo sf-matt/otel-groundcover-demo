@@ -34,7 +34,7 @@ spec:
           # Kept in sync by the `publish` job in .github/workflows/ci.yml,
           # which commits the new sha tag here after every build. Argo CD's
           # auto-sync then rolls it out — don't hand-edit the tag.
-          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-5a84170
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-ba7e592
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -49,7 +49,7 @@ spec:
             # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
             # is committed here within seconds. See README.
             - name: TRACEPARENT
-              value: "00-e278ed46adc91db4ef0a14e45bd17b90-fa2e5c7b217c73e8-01"
+              value: "00-5f354a25fecf7eec0316245a04902781-19bc9014d458e6ac-01"
             - name: DOWNSTREAM_URL
               value: http://orders:8080
           readinessProbe:
@@ -98,7 +98,7 @@ spec:
           # Kept in sync by the `publish` job in .github/workflows/ci.yml,
           # which commits the new sha tag here after every build. Argo CD's
           # auto-sync then rolls it out — don't hand-edit the tag.
-          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-5a84170
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-ba7e592
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -113,7 +113,7 @@ spec:
             # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
             # is committed here within seconds. See README.
             - name: TRACEPARENT
-              value: "00-e278ed46adc91db4ef0a14e45bd17b90-fa2e5c7b217c73e8-01"
+              value: "00-5f354a25fecf7eec0316245a04902781-19bc9014d458e6ac-01"
             - name: OTEL_SERVICE_NAME
               value: orders
             - name: DOWNSTREAM_URL
@@ -164,7 +164,7 @@ spec:
           # Kept in sync by the `publish` job in .github/workflows/ci.yml,
           # which commits the new sha tag here after every build. Argo CD's
           # auto-sync then rolls it out — don't hand-edit the tag.
-          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-5a84170
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-ba7e592
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -179,7 +179,7 @@ spec:
             # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
             # is committed here within seconds. See README.
             - name: TRACEPARENT
-              value: "00-e278ed46adc91db4ef0a14e45bd17b90-fa2e5c7b217c73e8-01"
+              value: "00-5f354a25fecf7eec0316245a04902781-19bc9014d458e6ac-01"
             - name: OTEL_SERVICE_NAME
               value: inventory
             - name: FAIL_RATE
