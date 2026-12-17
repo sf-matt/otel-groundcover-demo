@@ -10,3 +10,7 @@ fargate/*.tfvars
 !fargate/terraform.tfvars.example
 fargate/.terraform/
 fargate/*.tfstate*
+eks/*.tfvars
+!eks/terraform.tfvars.example
+eks/.terraform/
+eks/*.tfstate*

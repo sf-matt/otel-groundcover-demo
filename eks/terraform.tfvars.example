@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+groundcover_ingestion_key = "REPLACE_ME_SENSOR_INGESTION_KEY"
+api_access_cidr     = "203.0.113.4/32" # your public IP
+# aws_region   = "us-west-1"
+# node_count   = 2
+# BYOC only: backend endpoint from the Ingestion Keys tab (leave unset for SaaS)
+# groundcover_ingress_site = "<your-backend-endpoint>"

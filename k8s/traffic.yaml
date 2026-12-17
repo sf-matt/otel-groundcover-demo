@@ -1,0 +1,29 @@
+# Synthetic traffic so the demo always has fresh traces, logs and metrics
+# without anyone calling the app. Calls the frontend, whose /work fans out
+# frontend -> orders -> inventory (inventory fails ~10% of requests).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: otel-groundcover-demo-traffic
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: curl
+              image: curlimages/curl:8.10.1
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  B=http://otel-groundcover-demo:8080
+                  for i in 1 2 3 4 5; do curl -s -o /dev/null "$B/work?workload=checkout&queue_depth=${i}00"; done
+                  curl -s -o /dev/null "$B/fail/http-500"
+                  curl -s -o /dev/null "$B/fail/exception"
+                  true

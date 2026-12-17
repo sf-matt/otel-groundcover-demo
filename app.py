@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import random
 import sys
 import time
 from typing import Any
@@ -12,6 +13,7 @@ from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
+from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.propagate import extract
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
@@ -126,6 +128,7 @@ configure_metrics(_resource)
 configure_logs_export(_resource)
 app = Flask(__name__)
 FlaskInstrumentor().instrument_app(app)
+RequestsInstrumentor().instrument()  # injects traceparent on outbound calls so traces span services
 tracer = trace.get_tracer(__name__)
 logger = logging.getLogger("otel-groundcover-demo")
 
@@ -170,6 +173,12 @@ def metrics_endpoint() -> Any:
 
 @app.get("/work")
 def work() -> Any:
+    """Do some work, optionally chaining to a downstream service.
+
+    DOWNSTREAM_URL (e.g. http://orders:8080) makes this service call that
+    service's /work, so frontend -> orders -> inventory shows up as one
+    distributed trace. FAIL_RATE (0-1) and LATENCY_MS inject faults at this hop.
+    """
     with tracer.start_as_current_span("demo.work") as span:
         workload = request.args.get("workload", "default")
         queue_depth = float(request.args.get("queue_depth", "0"))
@@ -177,7 +186,27 @@ def work() -> Any:
         span.set_attribute("demo.queue_depth", queue_depth)
         WORKLOAD_QUEUE_DEPTH.set(queue_depth)
         WORKLOAD_QUEUE_DEPTH_OTEL.set(queue_depth)
-        time.sleep(0.02)
+        time.sleep(0.02 + float(os.getenv("LATENCY_MS", "0")) / 1000)
+
+        downstream = os.getenv("DOWNSTREAM_URL")
+        if downstream:
+            span.set_attribute("demo.downstream.url", downstream)
+            try:
+                resp = requests.get(f"{downstream}/work", params=request.args, timeout=3)
+            except requests.RequestException as error:
+                span.record_exception(error)
+                span.set_status(trace.Status(trace.StatusCode.ERROR, "downstream unreachable"))
+                logger.error("downstream %s unreachable: %s", downstream, error)
+                return jsonify({"error": "downstream unreachable"}), 502
+            if resp.status_code >= 500:
+                span.set_status(trace.Status(trace.StatusCode.ERROR, "downstream error"))
+                logger.error("downstream %s returned %s", downstream, resp.status_code)
+                return jsonify({"error": "downstream error", "status": resp.status_code}), 502
+
+        if random.random() < float(os.getenv("FAIL_RATE", "0")):
+            span.set_status(trace.Status(trace.StatusCode.ERROR, "injected failure"))
+            logger.error("injected failure (FAIL_RATE)")
+            return jsonify({"error": "injected failure"}), 500
         return jsonify({"status": "completed", "workload": workload, "queue_depth": queue_depth})
 
 
