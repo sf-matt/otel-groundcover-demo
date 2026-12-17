@@ -186,6 +186,15 @@ spec:
               value: "0.1"
             - name: LATENCY_MS
               value: "50"
+            - name: DATABASE_URL
+              value: postgresql://demo@postgres:5432/demo
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: DB_SLOW_RATE
+              value: "0.05"
           readinessProbe:
             httpGet:
               path: /healthz

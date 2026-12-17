@@ -1,29 +1,42 @@
-# Synthetic traffic so the demo always has fresh traces, logs and metrics
-# without anyone calling the app. Calls the frontend, whose /work fans out
-# frontend -> orders -> inventory (inventory fails ~10% of requests).
-apiVersion: batch/v1
-kind: CronJob
+# Continuous synthetic traffic so the demo always has fresh traces, logs and
+# metrics. Hits the frontend, whose /work fans out
+# frontend -> orders -> inventory -> postgres. About 2 req/s of /work, plus a
+# failure route every few seconds. inventory fails ~10% of requests and runs
+# an occasional slow query.
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: otel-groundcover-demo-traffic
+  labels:
+    app: otel-groundcover-demo-traffic
 spec:
-  schedule: "* * * * *"
-  concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 1
-  failedJobsHistoryLimit: 1
-  jobTemplate:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: otel-groundcover-demo-traffic
+  template:
+    metadata:
+      labels:
+        app: otel-groundcover-demo-traffic
     spec:
-      backoffLimit: 0
-      template:
-        spec:
-          restartPolicy: Never
-          containers:
-            - name: curl
-              image: curlimages/curl:8.10.1
-              command: ["/bin/sh", "-c"]
-              args:
-                - |
-                  B=http://otel-groundcover-demo:8080
-                  for i in 1 2 3 4 5; do curl -s -o /dev/null "$B/work?workload=checkout&queue_depth=${i}00"; done
-                  curl -s -o /dev/null "$B/fail/http-500"
-                  curl -s -o /dev/null "$B/fail/exception"
-                  true
+      containers:
+        - name: curl
+          image: curlimages/curl:8.10.1
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              B=http://otel-groundcover-demo:8080
+              n=0
+              while true; do
+                n=$((n+1))
+                curl -s -o /dev/null -m 5 "$B/work?workload=checkout&queue_depth=$((n % 500))"
+                if [ $((n % 8)) -eq 0 ]; then curl -s -o /dev/null -m 5 "$B/fail/http-500"; fi
+                if [ $((n % 20)) -eq 0 ]; then curl -s -o /dev/null -m 5 "$B/fail/exception"; fi
+                sleep 0.5
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
