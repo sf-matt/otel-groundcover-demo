@@ -44,6 +44,10 @@ jobs:
           # The link to the app is the shared trace_id, not the workload name.
           workload: otel-groundcover-demo-ci
           otelServiceName: otel-groundcover-demo-ci
+          # Same environment name the app's pods use (DEPLOYMENT_ENVIRONMENT), so CI
+          # runs can be filtered alongside the app. CI spans have no cluster.
+          env: demo
+          extraAttributes: repo=otel-groundcover-demo
           # The PR comment links to traces in this workspace
           groundcoverBaseUrl: https://app.groundcover.com
           groundcoverTenantUUID: ed43bd1d-858a-4c32-8fb6-6e5bff5a3235
