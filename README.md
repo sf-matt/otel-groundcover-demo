@@ -36,6 +36,16 @@ curl http://localhost:8080/fail/downstream
 
 The failure routes intentionally return errors so they are easy to find in traces and HTTP metrics. `/fail/timeout` caps the delay at ten seconds. Failure routes also log a structured JSON line (with `trace_id`/`span_id`) so groundcover can jump from a log line to the exact trace that produced it — see [Logs and traces](#logs-and-traces-rca).
 
+## Multi-service chain
+
+`k8s/deployment.yaml` runs the same image three times to form a small service graph:
+
+```
+traffic CronJob -> otel-groundcover-demo (frontend) -> orders -> inventory
+```
+
+Each hop's `/work` calls the next one via `DOWNSTREAM_URL`; `requests` is instrumented, so the `traceparent` propagates and the whole chain is one distributed trace. `inventory` injects faults (`FAIL_RATE=0.1`, `LATENCY_MS=50`), so errors and slow spans appear at the bottom of the chain and bubble up as 502s. `OTEL_SERVICE_NAME` is overridden per Deployment. All three share the deploy `TRACEPARENT`, which CI keeps in sync.
+
 ## Metrics and scraping
 
 `/metrics` exposes a Prometheus/OpenMetrics endpoint with one custom gauge, `demo_workload_queue_depth`, set via `/work?queue_depth=N`:

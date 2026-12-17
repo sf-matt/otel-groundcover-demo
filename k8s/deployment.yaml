@@ -50,6 +50,8 @@ spec:
             # is committed here within seconds. See README.
             - name: TRACEPARENT
               value: "00-4ddf6b476f7afdf178ef58e758be68ef-307f69ed3b7bdfbb-01"
+            - name: DOWNSTREAM_URL
+              value: http://orders:8080
           readinessProbe:
             httpGet:
               path: /healthz
@@ -66,6 +68,140 @@ metadata:
 spec:
   selector:
     app: otel-groundcover-demo
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  labels:
+    app: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: app
+          # Kept in sync by the `publish` job in .github/workflows/ci.yml,
+          # which commits the new sha tag here after every build. Argo CD's
+          # auto-sync then rolls it out — don't hand-edit the tag.
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-cf81b39
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: otel-groundcover-demo-config
+          env:
+            # Kept in sync by the same CI step as the image tag above, with
+            # the traceparent that build stamped on the image's
+            # `groundcover.traceparent` label. Don't hand-set this with
+            # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
+            # is committed here within seconds. See README.
+            - name: TRACEPARENT
+              value: "00-4ddf6b476f7afdf178ef58e758be68ef-307f69ed3b7bdfbb-01"
+            - name: OTEL_SERVICE_NAME
+              value: orders
+            - name: DOWNSTREAM_URL
+              value: http://inventory:8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector:
+    app: orders
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  labels:
+    app: inventory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory
+  template:
+    metadata:
+      labels:
+        app: inventory
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: app
+          # Kept in sync by the `publish` job in .github/workflows/ci.yml,
+          # which commits the new sha tag here after every build. Argo CD's
+          # auto-sync then rolls it out — don't hand-edit the tag.
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-cf81b39
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: otel-groundcover-demo-config
+          env:
+            # Kept in sync by the same CI step as the image tag above, with
+            # the traceparent that build stamped on the image's
+            # `groundcover.traceparent` label. Don't hand-set this with
+            # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
+            # is committed here within seconds. See README.
+            - name: TRACEPARENT
+              value: "00-4ddf6b476f7afdf178ef58e758be68ef-307f69ed3b7bdfbb-01"
+            - name: OTEL_SERVICE_NAME
+              value: inventory
+            - name: FAIL_RATE
+              value: "0.1"
+            - name: LATENCY_MS
+              value: "50"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+spec:
+  selector:
+    app: inventory
   ports:
     - name: http
       port: 8080
