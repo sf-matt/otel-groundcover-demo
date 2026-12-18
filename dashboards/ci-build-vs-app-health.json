@@ -1,0 +1,163 @@
+{
+  "name": "Deploys: CI build vs app health",
+  "description": "Correlates CI/CD pipeline runs (groundcover GitHub action) with deployed app health, keyed by container.image.tag. Default time range: last 3 hours. Scope: cluster otel-gc-demo, namespace otel-groundcover-demo, workloads otel-groundcover-demo / orders / inventory / postgres (experiments workspace).",
+  "preset": {
+    "layout": [
+      {
+        "children": [{"h": 8, "id": "W-RECENT-CI-CD-PIPELINE-RU", "w": 24, "x": 0, "y": 2}],
+        "h": 1, "id": "SEC-CI-CD-PIPELINE", "w": 24, "x": 0, "y": 0
+      },
+      {
+        "children": [
+          {"h": 8, "id": "W-REQUEST-RATE-PER-MINUTE-", "w": 12, "x": 0, "y": 13},
+          {"h": 8, "id": "W-ERROR-RATE-BY-WORKLOAD-A", "w": 12, "x": 12, "y": 13},
+          {"h": 8, "id": "W-LATENCY-PERCENTILES-FOR-", "w": 12, "x": 0, "y": 21},
+          {"h": 8, "id": "W-IMAGE-TAGS-SEEN-ON-APP-T", "w": 12, "x": 12, "y": 21},
+          {"h": 8, "id": "W-INVENTORY-DB-QUERY-LATEN", "w": 24, "x": 0, "y": 29}
+        ],
+        "h": 1, "id": "SEC-APP-HEALTH-BY-IMAGE-TAG", "w": 24, "x": 0, "y": 11
+      }
+    ],
+    "schemaVersion": 8,
+    "variables": [],
+    "widgets": [
+      {
+        "color": "indigo",
+        "description": "Recent CI build/deploy runs from the groundcover GitHub Action",
+        "id": "SEC-CI-CD-PIPELINE",
+        "name": "CI/CD Pipeline",
+        "type": "section"
+      },
+      {
+        "description": "Last 20 \"RUN Build and Push App\" CI pipeline runs (source:ci, workload \"Build and Push App\"); cluster is not populated on these CI spans, so no cluster filter was applied",
+        "id": "W-RECENT-CI-CD-PIPELINE-RU",
+        "name": "Recent CI/CD Pipeline Runs - Build and Push App",
+        "queries": [
+          {
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:ci workload:\"Build and Push App\" span_name:\"RUN Build and Push App\" | fields _time, cicd.pipeline.run.number, cicd.pipeline.result, cicd.commit.message, vcs.ref.head.revision, duration_seconds, cicd.pipeline.run.url.full | sort by (_time desc) | limit 20",
+            "id": "A"
+          }
+        ],
+        "type": "widget",
+        "visualizationConfig": {"type": "table"}
+      },
+      {
+        "color": "teal",
+        "description": "Deployed app behavior grouped by container.image.tag (sha-<7 char commit>), for workloads otel-groundcover-demo, orders, inventory, postgres",
+        "id": "SEC-APP-HEALTH-BY-IMAGE-TAG",
+        "name": "App Health by Image Tag",
+        "type": "section"
+      },
+      {
+        "description": "Requests/min for opentelemetry traces in cluster otel-gc-demo, namespace otel-groundcover-demo, workloads otel-groundcover-demo/orders/inventory/postgres, grouped by container.image.tag",
+        "id": "W-REQUEST-RATE-PER-MINUTE-",
+        "name": "Request Rate per Minute by container.image.tag",
+        "queries": [
+          {
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:in(otel-groundcover-demo, orders, inventory, postgres) | stats by (container.image.tag) count() as requests_per_min | limit 20",
+            "id": "A"
+          }
+        ],
+        "type": "widget",
+        "visualizationConfig": {"displayLabel": "container.image.tag", "selectedUnit": "Number", "type": "time-series"}
+      },
+      {
+        "description": "Error rate (status:error or status_code>=500) over total spans, by workload and container.image.tag, for source:opentelemetry traces in cluster otel-gc-demo / namespace otel-groundcover-demo across workloads otel-groundcover-demo, orders, inventory, postgres. No postgres rows returned data in this window.",
+        "id": "W-ERROR-RATE-BY-WORKLOAD-A",
+        "name": "Error Rate % by Workload and Image Tag (otel-gc-demo)",
+        "queries": [
+          {
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:in(otel-groundcover-demo, orders, inventory, postgres) | stats by (workload, container.image.tag) count() as total, count() if (status:error OR status_code>=500) as errors | math errors / total * 100 as error_rate keep_existing | sort by (error_rate desc) | limit 100",
+            "id": "A"
+          }
+        ],
+        "type": "widget",
+        "visualizationConfig": {
+          "orderedColumns": [
+            {"field": "workload"},
+            {"field": "container.image.tag"},
+            {"field": "total"},
+            {"field": "errors"},
+            {"field": "error_rate"}
+          ],
+          "selectedUnit": "%",
+          "type": "table"
+        }
+      },
+      {
+        "description": "p50/p95/p99 span duration for span_name \"GET /work\" (opentelemetry source, cluster otel-gc-demo, namespace otel-groundcover-demo, workloads otel-groundcover-demo, orders, inventory, postgres), grouped by container.image.tag",
+        "id": "W-LATENCY-PERCENTILES-FOR-",
+        "name": "Latency Percentiles for GET /work by Image Tag",
+        "queries": [
+          {
+            "alias": "p50",
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:in(otel-groundcover-demo, orders, inventory, postgres) span_name:\"GET /work\" | stats by (container.image.tag) median(duration_seconds) as p50 | sort by (p50 desc) | limit 50",
+            "id": "A"
+          },
+          {
+            "alias": "p95",
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:in(otel-groundcover-demo, orders, inventory, postgres) span_name:\"GET /work\" | stats by (container.image.tag) quantile(0.95, duration_seconds) as p95 | sort by (p95 desc) | limit 50",
+            "id": "B"
+          },
+          {
+            "alias": "p99",
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:in(otel-groundcover-demo, orders, inventory, postgres) span_name:\"GET /work\" | stats by (container.image.tag) quantile(0.99, duration_seconds) as p99 | sort by (p99 desc) | limit 50",
+            "id": "C"
+          }
+        ],
+        "type": "widget",
+        "visualizationConfig": {"displayLabel": "container.image.tag", "selectedUnit": "Seconds", "type": "bar"}
+      },
+      {
+        "description": "Distinct container.image.tag values from app traces (source:opentelemetry, cluster otel-gc-demo, namespace otel-groundcover-demo, workloads otel-groundcover-demo/orders/inventory/postgres) with first-seen time and span count, for matching tags to CI commits",
+        "id": "W-IMAGE-TAGS-SEEN-ON-APP-T",
+        "name": "Image Tags Seen on App Traces (otel-gc-demo)",
+        "queries": [
+          {
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:*otel-gc-demo* namespace:*otel-groundcover-demo* workload:in(otel-groundcover-demo, orders, inventory, postgres) | stats by (container.image.tag) count() as span_count, min(start_timestamp) as first_seen | sort by (first_seen desc) | limit 100",
+            "id": "A"
+          }
+        ],
+        "type": "widget",
+        "visualizationConfig": {"sortModel": {"field": "first_seen", "sort": "desc"}, "type": "table"}
+      },
+      {
+        "description": "Avg and p95 duration for INSERT/SELECT spans on workload inventory (otel-gc-demo/otel-groundcover-demo, source:opentelemetry), grouped by container.image.tag and span_name",
+        "id": "W-INVENTORY-DB-QUERY-LATEN",
+        "name": "Inventory DB Query Latency by Image Tag and Span",
+        "queries": [
+          {
+            "alias": "avg_duration",
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:inventory span_name:in(INSERT, SELECT) | stats by (container.image.tag, span_name) avg(duration_seconds) as avg_duration | sort by (avg_duration desc) | limit 100",
+            "id": "A"
+          },
+          {
+            "alias": "p95_duration",
+            "dataType": "traces",
+            "editorMode": "editor",
+            "expr": "source:opentelemetry cluster:otel-gc-demo namespace:otel-groundcover-demo workload:inventory span_name:in(INSERT, SELECT) | stats by (container.image.tag, span_name) quantile(0.95, duration_seconds) as p95_duration | sort by (p95_duration desc) | limit 100",
+            "id": "B"
+          }
+        ],
+        "type": "widget",
+        "visualizationConfig": {"selectedUnit": "Seconds", "type": "table"}
+      }
+    ]
+  }
+}
