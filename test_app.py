@@ -74,27 +74,3 @@ def test_work_database_error_is_500(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
     monkeypatch.setattr(app_module, "db_work", boom)
     assert client.get("/work").status_code == 500
-
-
-def test_resource_carries_build_version_and_deploy_trace(monkeypatch):
-    import app as app_module
-
-    monkeypatch.setenv("APP_VERSION", "abc123")
-    monkeypatch.setenv("TRACEPARENT", "00-4ddf6b476f7afdf178ef58e758be68ef-307f69ed3b7bdfbb-01")
-    attrs = app_module.build_resource().attributes
-    assert attrs["service.version"] == "abc123"
-    assert attrs["deploy.trace_id"] == "4ddf6b476f7afdf178ef58e758be68ef"
-
-
-def test_resource_without_traceparent_has_no_deploy_trace(monkeypatch):
-    import app as app_module
-
-    monkeypatch.delenv("TRACEPARENT", raising=False)
-    assert "deploy.trace_id" not in app_module.build_resource().attributes
-
-
-def test_link_deploy_trace_emits_and_flushes(monkeypatch):
-    import app as app_module
-
-    monkeypatch.setenv("TRACEPARENT", "00-4ddf6b476f7afdf178ef58e758be68ef-307f69ed3b7bdfbb-01")
-    app_module.link_deploy_trace()  # must not raise

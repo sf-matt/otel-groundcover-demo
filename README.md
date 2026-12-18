@@ -44,7 +44,7 @@ The failure routes intentionally return errors so they are easy to find in trace
 traffic Deployment -> otel-groundcover-demo (frontend) -> orders -> inventory -> postgres
 ```
 
-Each hop's `/work` calls the next one via `DOWNSTREAM_URL`; `requests` is instrumented, so the `traceparent` propagates and the whole chain is one distributed trace. `inventory` injects faults (`FAIL_RATE=0.1`, `LATENCY_MS=50`), so errors and slow spans appear at the bottom of the chain and bubble up as 502s. `OTEL_SERVICE_NAME` is overridden per Deployment. All three share the deploy `TRACEPARENT`, which CI keeps in sync.
+Each hop's `/work` calls the next one via `DOWNSTREAM_URL`; `requests` is instrumented, so the `traceparent` propagates and the whole chain is one distributed trace. `inventory` injects faults (`FAIL_RATE=0.1`, `LATENCY_MS=50`), so errors and slow spans appear at the bottom of the chain and bubble up as 502s. `OTEL_SERVICE_NAME` is overridden per Deployment.
 
 `inventory` writes to an in-cluster Postgres (`k8s/postgres.yaml`, throwaway `emptyDir` storage, demo-only password in a Secret): each `/work` upserts a stock row, and `DB_SLOW_RATE` (5%) adds a slow `pg_sleep` query. Queries appear as DB spans in the request trace (`psycopg2` instrumentation) and groundcover's eBPF sensor also sees them on the wire. A `traffic` Deployment (`k8s/traffic.yaml`) loops continuously (~2 req/s plus periodic `/fail/*` calls) instead of the old per-minute CronJob.
 
@@ -71,15 +71,9 @@ Failure routes log structured JSON to stdout with `trace_id`/`span_id` extracted
 
 groundcover correlates logs and traces on a shared `trace_id` field (case-insensitive, several accepted suffixes) — this lets you jump from a trace straight to the log line it produced, or the reverse, during an investigation.
 
-### Linking the CI/CD deploy trace to the running app
+### CI/CD traces
 
-The `groundcover-github-action` used in `export-traces.yml` supports linking a CI/CD trace to application traces via a W3C `traceparent`. This repo wires that up end-to-end, entirely through git — same as the image tag:
-
-1. The `publish` job in `ci.yml` generates a random `traceparent`, uploads it as the `deploy-traceparent` workflow artifact, and stamps it onto the pushed image as the `groundcover.traceparent` OCI label.
-2. `export-traces.yml` downloads that artifact and passes it as the action's `traceparent` input (along with `workload: otel-groundcover-demo`), so the exported CI/CD trace becomes part of the same trace as whatever deploys the image.
-3. The same "Deploy via GitOps" step that writes the new image tag into `k8s/deployment.yaml` also writes this same `traceparent` into the `TRACEPARENT` env var there, in the same commit. Argo CD syncs both together, so the running pod's `TRACEPARENT` always matches the build that produced its image, and the app emits one `app.startup` span as a child of that trace on boot.
-
-**Don't set `TRACEPARENT` by hand** (e.g. `kubectl set env`) on a cluster where this Application has `selfHeal: true` — confirmed by testing it directly: `argocd.argoproj.io` reverted a manually-patched value back to the git-committed empty string within about 10 seconds, before the rolled pod could reliably come up with it. A `ReplicaSet` briefly spun up and was scaled back to zero without ever emitting the linked span. Because `TRACEPARENT` is now git-managed like everything else in `k8s/`, this isn't a limitation in practice — it's just not a field you'd want to hand-edit anyway, the same way you wouldn't hand-edit the image tag.
+`export-traces.yml` uses `groundcover-com/groundcover-github-action@v5` with only its required inputs and default settings: each run of "Build and Push App" is exported as a trace of its jobs and steps (plus attributes, job logs and a PR comment with the trace link). Nothing else in this repo participates in tracing the pipeline: no deploy `traceparent`, no build tags on the app's spans.
 
 ## Monitors
 

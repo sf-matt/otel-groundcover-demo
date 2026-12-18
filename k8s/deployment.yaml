@@ -43,16 +43,6 @@ spec:
             - configMapRef:
                 name: otel-groundcover-demo-config
           env:
-            # Kept in sync by the same CI step as the image tag above, with
-            # the traceparent that build stamped on the image's
-            # `groundcover.traceparent` label. Don't hand-set this with
-            # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
-            # is committed here within seconds. See README.
-            - name: TRACEPARENT
-              value: "00-81bc3189904116fc5f5abf307dec03b0-0d627f2d87f11cb3-01"
-            # Git SHA of the build; kept in sync by CI like the image tag.
-            - name: APP_VERSION
-              value: "c0d222f7cf7604aa4b333f12dcdf446ef303dc69"
             - name: DOWNSTREAM_URL
               value: http://orders:8080
           readinessProbe:
@@ -110,16 +100,6 @@ spec:
             - configMapRef:
                 name: otel-groundcover-demo-config
           env:
-            # Kept in sync by the same CI step as the image tag above, with
-            # the traceparent that build stamped on the image's
-            # `groundcover.traceparent` label. Don't hand-set this with
-            # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
-            # is committed here within seconds. See README.
-            - name: TRACEPARENT
-              value: "00-81bc3189904116fc5f5abf307dec03b0-0d627f2d87f11cb3-01"
-            # Git SHA of the build; kept in sync by CI like the image tag.
-            - name: APP_VERSION
-              value: "c0d222f7cf7604aa4b333f12dcdf446ef303dc69"
             - name: OTEL_SERVICE_NAME
               value: orders
             - name: DOWNSTREAM_URL
@@ -179,16 +159,6 @@ spec:
             - configMapRef:
                 name: otel-groundcover-demo-config
           env:
-            # Kept in sync by the same CI step as the image tag above, with
-            # the traceparent that build stamped on the image's
-            # `groundcover.traceparent` label. Don't hand-set this with
-            # `kubectl set env` — Argo CD's selfHeal reverts it to whatever
-            # is committed here within seconds. See README.
-            - name: TRACEPARENT
-              value: "00-81bc3189904116fc5f5abf307dec03b0-0d627f2d87f11cb3-01"
-            # Git SHA of the build; kept in sync by CI like the image tag.
-            - name: APP_VERSION
-              value: "c0d222f7cf7604aa4b333f12dcdf446ef303dc69"
             - name: OTEL_SERVICE_NAME
               value: inventory
             - name: FAIL_RATE
