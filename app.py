@@ -17,7 +17,6 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
 from opentelemetry.instrumentation.psycopg2 import Psycopg2Instrumentor
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
-from opentelemetry.propagate import extract
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.metrics import MeterProvider
@@ -54,22 +53,13 @@ def configure_logging() -> None:
 
 
 def build_resource() -> Resource:
-    """Resource attributes stamped on every span, metric and log of this service.
-
-    service.version is the git SHA of the build (set by CI via APP_VERSION), so
-    traces and errors can be grouped by build. deploy.trace_id is the trace ID of
-    the CI/CD run that shipped it (from TRACEPARENT), so any request can be traced
-    back to its build's CI trace.
-    """
-    attributes = {
-        "service.name": os.getenv("OTEL_SERVICE_NAME", "otel-groundcover-demo"),
-        "service.version": os.getenv("APP_VERSION", "dev"),
-        "deployment.environment.name": os.getenv("DEPLOYMENT_ENVIRONMENT", "local"),
-    }
-    parts = os.getenv("TRACEPARENT", "").split("-")
-    if len(parts) == 4:
-        attributes["deploy.trace_id"] = parts[1]
-    return Resource.create(attributes)
+    return Resource.create(
+        {
+            "service.name": os.getenv("OTEL_SERVICE_NAME", "otel-groundcover-demo"),
+            "service.version": os.getenv("APP_VERSION", "dev"),
+            "deployment.environment.name": os.getenv("DEPLOYMENT_ENVIRONMENT", "local"),
+        }
+    )
 
 
 def configure_telemetry(resource: Resource) -> None:
@@ -117,28 +107,6 @@ def configure_logs_export(resource: Resource) -> None:
     logging.getLogger().addHandler(LoggingHandler(logger_provider=provider))
 
 
-def link_deploy_trace() -> None:
-    """If the deploy pipeline passed a traceparent, emit one startup span as its child.
-
-    This connects the CI/CD deploy trace (exported by the export-traces workflow) to
-    this running instance of the workload, so an RCA can jump from "what changed"
-    straight to "what the app did right after that change went live".
-    """
-    traceparent = os.getenv("TRACEPARENT")
-    if not traceparent:
-        return
-    ctx = extract({"traceparent": traceparent})
-    with tracer.start_as_current_span("app.startup", context=ctx) as span:
-        span.set_attribute("demo.deploy.traceparent", traceparent)
-        logger.info("linked startup to deploy trace %s", traceparent)
-    # Export the startup span now instead of waiting for the batch timer, and log
-    # whether it went out, so a lost startup span is visible in the pod logs.
-    provider = trace.get_tracer_provider()
-    if hasattr(provider, "force_flush"):
-        flushed = provider.force_flush(timeout_millis=5000)
-        logger.info("startup span flush %s", "ok" if flushed else "failed or timed out")
-
-
 configure_logging()
 _resource = build_resource()
 configure_telemetry(_resource)
@@ -160,7 +128,6 @@ WORKLOAD_QUEUE_DEPTH_OTEL = metrics.get_meter(__name__).create_gauge(
     description="Simulated backlog depth for this workload, set via /work?queue_depth=N",
 )
 
-link_deploy_trace()
 
 
 _db_pool: "pg_pool.ThreadedConnectionPool | None" = None

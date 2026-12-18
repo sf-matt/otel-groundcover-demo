@@ -47,10 +47,8 @@ kubectl -n otel-groundcover-demo get pods,cronjob
 
 In groundcover, filter by cluster `otel-gc-demo` (the `cluster_name` variable). Then:
 1. Open the service map: traffic → `otel-groundcover-demo` → `orders` → `inventory`. Errors originate at `inventory` (~10% of requests).
-2. Open an `app.startup` span. Its parent should be the CI/CD trace for the build that produced the running image.
-3. Open an error trace from `/fail/exception` and jump to its log line via `trace_id`.
-
-To refresh the link, push any change to `main`. CI builds, updates the image tag and `TRACEPARENT` in `k8s/deployment.yaml`, Argo CD syncs, and the new pod emits a fresh `app.startup` span.
+2. Open an error trace from `/fail/exception` and jump to its log line via `trace_id`.
+3. CI runs: the groundcover GitHub action exports each "Build and Push App" run as its own trace (workload named after the workflow, no cluster). It is not linked to the running app.
 
 ## Notes and things to verify
 
