@@ -131,6 +131,12 @@ def link_deploy_trace() -> None:
     with tracer.start_as_current_span("app.startup", context=ctx) as span:
         span.set_attribute("demo.deploy.traceparent", traceparent)
         logger.info("linked startup to deploy trace %s", traceparent)
+    # Export the startup span now instead of waiting for the batch timer, and log
+    # whether it went out, so a lost startup span is visible in the pod logs.
+    provider = trace.get_tracer_provider()
+    if hasattr(provider, "force_flush"):
+        flushed = provider.force_flush(timeout_millis=5000)
+        logger.info("startup span flush %s", "ok" if flushed else "failed or timed out")
 
 
 configure_logging()
