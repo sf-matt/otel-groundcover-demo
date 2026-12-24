@@ -9,17 +9,23 @@ permissions:
   actions: read
   contents: read
   issues: write
+  pull-requests: write
   checks: read
 
 jobs:
   export-traces:
     runs-on: ubuntu-latest
     steps:
-      # Out-of-the-box groundcover action: required inputs only, all other
-      # inputs at their defaults. No traceparent, workload, env or other tuning.
+      # groundcover action with the required inputs, the test report prefix (one
+      # span per test case) and the PR comment link target. No other tuning.
       - uses: groundcover-com/groundcover-github-action@v5
         with:
           groundcoverEndpoint: ${{ secrets.GC_ENDPOINT }}
           apiKey: ${{ secrets.GC_API_KEY }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           runId: ${{ github.event.workflow_run.id }}
+          testResultsArtifactPrefix: test-reports-
+          # The PR comment links to traces in this workspace
+          groundcoverBaseUrl: https://app.groundcover.com
+          groundcoverTenantUUID: ed43bd1d-858a-4c32-8fb6-6e5bff5a3235
+          groundcoverBackendId: experiments-dev
