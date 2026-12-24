@@ -34,7 +34,7 @@ spec:
           # Kept in sync by the `publish` job in .github/workflows/ci.yml,
           # which commits the new sha tag here after every build. Argo CD's
           # auto-sync then rolls it out — don't hand-edit the tag.
-          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-e78dae1
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-3f899bb
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -91,7 +91,7 @@ spec:
           # Kept in sync by the `publish` job in .github/workflows/ci.yml,
           # which commits the new sha tag here after every build. Argo CD's
           # auto-sync then rolls it out — don't hand-edit the tag.
-          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-e78dae1
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-3f899bb
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -150,7 +150,7 @@ spec:
           # Kept in sync by the `publish` job in .github/workflows/ci.yml,
           # which commits the new sha tag here after every build. Argo CD's
           # auto-sync then rolls it out — don't hand-edit the tag.
-          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-e78dae1
+          image: ghcr.io/sf-matt/otel-groundcover-demo:sha-3f899bb
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
