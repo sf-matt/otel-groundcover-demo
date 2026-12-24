@@ -132,6 +132,7 @@ WORKLOAD_QUEUE_DEPTH_OTEL = metrics.get_meter(__name__).create_gauge(
 
 _db_pool: "pg_pool.ThreadedConnectionPool | None" = None
 SKUS = ["sku-apple", "sku-banana", "sku-cherry", "sku-date", "sku-elder"]
+REORDER_PRIORITY = {"default": 1, "test": 2, "batch": 3}
 
 
 def db_work() -> int:
@@ -223,6 +224,9 @@ def work() -> Any:
                 span.set_status(trace.Status(trace.StatusCode.ERROR, "downstream error"))
                 logger.error("downstream %s returned %s", downstream, resp.status_code)
                 return jsonify({"error": "downstream error", "status": resp.status_code}), 502
+
+        # Reorder more aggressively for higher-priority workloads.
+        span.set_attribute("demo.reorder.priority", REORDER_PRIORITY[workload])
 
         if os.getenv("DATABASE_URL"):
             try:

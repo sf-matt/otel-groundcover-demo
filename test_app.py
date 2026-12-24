@@ -74,3 +74,7 @@ def test_work_database_error_is_500(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
     monkeypatch.setattr(app_module, "db_work", boom)
     assert client.get("/work").status_code == 500
+
+
+def test_work_reorder_priority():
+    assert client.get("/work?workload=batch").status_code == 200
